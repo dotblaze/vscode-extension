@@ -23,6 +23,7 @@ async function main() {
     }
     await fs.writeFile(path.join(workspace, 'Demo.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>');
     await fs.writeFile(path.join(workspace, 'Post.cs'), 'namespace Demo; public class Post { public string Title {get;set;} = ""; } public class Page<T> { public T Model {get;set;} = default!; }');
+    await fs.copyFile(path.join(__dirname, 'routes-fixture.cs'), path.join(workspace, 'Routes.cs'));
     await fs.writeFile(path.join(workspace, 'resources/views/_ViewImports.cshtml'), '@using Demo\n@inherits Demo.Page<TModel>');
     execFileSync('dotnet', ['restore', path.join(workspace, 'Demo.csproj'), '--nologo'], { cwd: workspace, stdio: 'pipe', timeout: 60000 });
     await runTests({

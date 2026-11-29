@@ -37,6 +37,12 @@
   },
   "icon": "./icon.ico",
   "contributes": {
+    "commands": [
+      {
+        "command": "dotblaze.selectProjectContext",
+        "title": "DotBlaze: Select Project Context"
+      }
+    ],
     "languages": [
       {
         "id": "dotblaze-blade",
@@ -46,7 +52,11 @@
         "extensions": [
           ".blade.html"
         ],
-        "configuration": "./blade.configuration.json"
+        "configuration": "./blade.configuration.json",
+        "icon": {
+          "light": "./icons/dotblaze.svg",
+          "dark": "./icons/dotblaze.svg"
+        }
       }
     ],
     "grammars": [
@@ -85,6 +95,8 @@
     "vscode-textmate": "^9.2.0"
   },
   "dependencies": {
+    "typescript": "~5.9.3",
+    "vscode-css-languageservice": "^6.3.10",
     "vscode-html-languageservice": "^5.6.2"
   }
 }

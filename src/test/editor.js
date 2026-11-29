@@ -79,6 +79,12 @@ async function run() {
   assert.equal(highlights.length, 3, 'click highlights all mapped references, including across C# regions');
   const signature = await vscode.commands.executeCommand('vscode.executeSignatureHelpProvider', csharpView, csharpDoc.positionAt(currentSemanticText.indexOf('0, 1') + 3));
   assert.ok(signature.signatures.some(item => item.label.includes('Substring') && item.parameters.length === 2), 'method signature help');
+  const metadataLocations = await vscode.commands.executeCommand('vscode.executeDefinitionProvider', csharpView, csharpDoc.positionAt(currentSemanticText.indexOf('Substring') + 3));
+  const metadataLocation = metadataLocations.find(location => location.uri.scheme === 'dotblaze-metadata');
+  assert.ok(metadataLocation, 'library symbol opens a metadata document');
+  const metadataDocument = await vscode.workspace.openTextDocument(metadataLocation.uri);
+  assert.match(metadataDocument.getText(), /Substring/);
+  assert.match(metadataDocument.getText(), /not decompiled implementation/);
   const localPosition = csharpDoc.positionAt(currentSemanticText.indexOf('{{ local') + 4);
   const localDefinitions = await vscode.commands.executeCommand('vscode.executeDefinitionProvider', csharpView, localPosition);
   assert.ok(localDefinitions.some(location => location.uri.toString() === csharpView.toString() && csharpDoc.getText(location.range) === 'local'));
@@ -86,7 +92,51 @@ async function run() {
   const renames = rename.get(csharpView);
   assert.equal(renames.length, 2);
   assert.ok(renames.every(edit => csharpDoc.getText(edit.range) === 'local' && edit.newText === 'renamed'));
-  console.log('DotBlaze VS Code: completion, hover, definition, click highlights, signatures, local rename and existing language features passed.');
+  const routeView = vscode.Uri.joinPath(root, 'resources/views/routes.blade.html');
+  await vscode.workspace.fs.writeFile(routeView, Buffer.from('@model Post\n@inherits DotBlaze.DotBlazePage<Post>\n<a href="{{ Route("users.index") }}">Users</a>'));
+  const routeDocument = await vscode.workspace.openTextDocument(routeView);
+  const routePosition = routeDocument.positionAt(routeDocument.getText().indexOf('users.index') + 3);
+  const routeCompletions = await vscode.commands.executeCommand('vscode.executeCompletionItemProvider', routeView, routePosition);
+  const routeItem = routeCompletions.items.find(item => item.label === 'users.index');
+  assert.ok(routeItem, 'named route completion inside HTML attribute');
+  assert.equal(routeDocument.getText(routeItem.range), 'users.index');
+  const routeDefinitions = await vscode.commands.executeCommand('vscode.executeDefinitionProvider', routeView, routePosition);
+  assert.equal(routeDefinitions.length, 1);
+  assert.equal(routeDefinitions[0].uri.fsPath, vscode.Uri.joinPath(root, 'Routes.cs').fsPath);
+  const routeSource = await vscode.workspace.openTextDocument(routeDefinitions[0].uri);
+  assert.equal(routeSource.getText(routeDefinitions[0].range), '"users.index"', 'F12 selects the actual route declaration');
+  for (const [content, marker, label] of [
+    ['<script>const user = { name: "Ada" }; user.</script>', 'user.', 'name'],
+    ['<style>.card { col }</style>', 'col', 'color']
+  ]) {
+    const embeddedDoc = await vscode.workspace.openTextDocument({ language: 'dotblaze-blade', content });
+    const values = await vscode.commands.executeCommand('vscode.executeCompletionItemProvider', embeddedDoc.uri, embeddedDoc.positionAt(content.lastIndexOf(marker) + marker.length));
+    assert.ok(values.items.some(item => item.label === label), 'embedded completion: ' + label);
+  }
+  const diagnosticUri = vscode.Uri.joinPath(root, 'resources/views/invalid.blade.html');
+  await vscode.workspace.fs.writeFile(diagnosticUri, Buffer.from('😀\r\n  @endif'));
+  function waitDiagnostics(predicate) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { listener.dispose(); reject(new Error('Timed out waiting for Blade diagnostics')); }, 15000);
+      const listener = vscode.languages.onDidChangeDiagnostics(event => {
+        if (!event.uris.some(uri => uri.toString() === diagnosticUri.toString())) return;
+        const items = vscode.languages.getDiagnostics(diagnosticUri).filter(item => item.source === 'DotBlaze Blade');
+        if (predicate(items)) { clearTimeout(timer); listener.dispose(); resolve(items); }
+      });
+    });
+  }
+  const errorsPending = waitDiagnostics(items => items.length === 1);
+  const diagnosticDoc = await vscode.workspace.openTextDocument(diagnosticUri);
+  const errors = await errorsPending;
+  assert.equal(errors[0].code, 'BLADE001');
+  assert.equal(errors[0].range.start.line, 1);
+  assert.equal(errors[0].range.start.character, 2);
+  const cleared = waitDiagnostics(items => items.length === 0);
+  const fix = new vscode.WorkspaceEdit();
+  fix.replace(diagnosticUri, new vscode.Range(diagnosticDoc.positionAt(0), diagnosticDoc.positionAt(diagnosticDoc.getText().length)), '@if (true)\n<p>Fixed</p>\n@endif');
+  await vscode.workspace.applyEdit(fix);
+  await cleared;
+  console.log('DotBlaze VS Code: Blade diagnostics, named routes, completion, hover, navigation and existing language features passed.');
 }
 
 module.exports = { run };

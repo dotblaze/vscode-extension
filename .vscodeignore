@@ -9,4 +9,5 @@ package-lock.json
 server/bin/**
 server/obj/**
 server/*.cs
+server/Compiler/*.cs
 server/*.csproj

@@ -32,6 +32,15 @@ static class Semantics
             var source = await SymbolFinder.FindSourceDefinitionAsync(symbol, document.Project.Solution) ?? symbol;
             foreach (var location in source.Locations.Where(location => location.IsInSource))
                 result.Add(Location(location, root.SyntaxTree));
+            if (result.Count == 0 && source.Locations.Any(location => location.IsInMetadata))
+            {
+                var declaration = source.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat);
+                var assembly = source.ContainingAssembly?.Identity.ToString() ?? "metadata";
+                var header = $"// Metadata declaration (not decompiled implementation)\n// Assembly: {assembly}\n\n";
+                var docs = source.GetDocumentationCommentXml();
+                var content = header + declaration + "\n" + (string.IsNullOrWhiteSpace(docs) ? "" : "\n" + string.Join("\n", docs.Split('\n').Select(line => "// " + line)));
+                result.Add(new { metadata = true, name = source.Name, content, startLine = 3, startCharacter = 0, endLine = 3, endCharacter = declaration.Length });
+            }
             return result;
         }
         if (operation != "highlights" && operation != "localRename")

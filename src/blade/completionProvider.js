@@ -16,6 +16,16 @@ async function provideCompletionItems(document, position, token) {
   const offset = document.offsetAt(position);
   const current = context(text, offset);
   if (!current) return [];
+  const embedded = require('./embedded');
+  const region = embedded.regionAt(text, offset);
+  if (region) return embedded.completions(region).flatMap(value => {
+    if (value.start < 0 || value.end > region.source.length) return [];
+    const item = new vscode.CompletionItem(value.label);
+    item.insertText = value.snippet ? new vscode.SnippetString(value.text) : value.text;
+    item.range = new vscode.Range(document.positionAt(region.start + value.start), document.positionAt(region.start + value.end));
+    item.detail = region.language === 'javascript' ? 'JavaScript' : 'CSS';
+    return [item];
+  });
   if (current.kind === 'directive') {
     return directives.filter(name => name.startsWith(current.prefix)).map(name => {
       const item = new vscode.CompletionItem('@' + name, vscode.CompletionItemKind.Keyword);

@@ -11,12 +11,20 @@ test('C# completion never reads projects or starts processes in restricted/virtu
   const watcher = { ...disposable, onDidChange: () => disposable, onDidCreate: () => disposable, onDidDelete: () => disposable };
   const vscode = {
     window: { createOutputChannel: () => disposable },
+    commands: { registerCommand: () => disposable },
     workspace: {
       isTrusted: false,
+      textDocuments: [],
+      registerTextDocumentContentProvider: () => disposable,
+      onDidOpenTextDocument: () => disposable,
+      onDidChangeTextDocument: () => disposable,
+      onDidCloseTextDocument: () => disposable,
+      onDidGrantWorkspaceTrust: () => disposable,
       createFileSystemWatcher: () => watcher,
       getWorkspaceFolder: () => { throw new Error('must not access workspace'); }
     },
     languages: {
+      createDiagnosticCollection: () => disposable,
       registerCompletionItemProvider: (_, value) => { provider = value; return disposable; },
       registerHoverProvider: () => disposable,
       registerDefinitionProvider: () => disposable,

@@ -20,6 +20,10 @@ test('Roslyn completes actual project types, inheritance, locals and unsaved sou
     const modelPath = path.join(root, 'Post.cs');
     const model = 'namespace Demo; public class Base { public int Id {get;set;} } public class Post : Base { public string Title {get;set;} = ""; public Post[] Items {get;set;} = []; public string Render() => Title; private int Secret; } public class Page<T> { public T Model {get;set;} = default!; }';
     await fs.writeFile(modelPath, model);
+    await fs.writeFile(path.join(root, 'ContextModel.cs'), 'namespace Demo; public class ContextModel {\n#if DEBUG\npublic int DebugOnly {get;set;}\n#else\npublic int ReleaseOnly {get;set;}\n#endif\n}');
+    const routesPath = path.join(root, 'Routes.cs');
+    const routesText = await fs.readFile(path.join(__dirname, 'routes-fixture.cs'), 'utf8');
+    await fs.writeFile(routesPath, routesText);
     execFileSync('dotnet', ['restore', project, '--nologo'], { cwd: root, stdio: 'pipe', timeout: 60000 });
     client = new CSharpClient(path.resolve(__dirname, '../../server/dist/DotBlaze.LanguageServer.dll'), root, value => process.stderr.write(value));
     async function complete(template, overlays = [], operation = 'completion', newName) {
@@ -48,6 +52,9 @@ test('Roslyn completes actual project types, inheritance, locals and unsaved sou
     assert.ok(hover.items[0].sections.some(section => section.text.includes('Title')));
     const definition = await complete('@model Post\n{{ Model.Ti|tle }}', [], 'definition');
     assert.equal(path.resolve(definition.items[0].path), modelPath);
+    const metadata = await complete('@model Post\n{{ Model.Title.Len|gth }}', [], 'definition');
+    assert.ok(metadata.items[0].metadata);
+    assert.match(metadata.items[0].content, /string.Length/);
     const highlights = await complete('@model Post\n{{ Model.Ti|tle }}\n{{ Model.Title }}\n{{-- Model.Title --}}', [], 'highlights');
     assert.equal(highlights.items.length, 2);
     for (const value of highlights.items) assert.ok(sourceEdit(highlights.projection, value.start, value.length, true));
@@ -65,6 +72,36 @@ test('Roslyn completes actual project types, inheritance, locals and unsaved sou
     assert.ok(localDefinition.items[0].generated);
     assert.ok(sourceEdit(localDefinition.projection, localDefinition.items[0].start, localDefinition.items[0].length, true));
     assert.equal((await complete('@model Post\n{{ Model.Ti|tle }}', [], 'localRename')).items.length, 0);
+    const routeTemplate = '@model Post\n@inherits DotBlaze.DotBlazePage<Post>\n{{ Route("us|ers.index") }}';
+    const routeResult = await complete(routeTemplate);
+    assert.deepEqual(routeResult.items.map(item => item.label).sort(), ['admin.staff.posts.index', 'admin.staff.posts.show', 'admin.staff.reports.index', 'new', 'users.edit', 'users.index'].sort());
+    const routeItem = routeResult.items.find(item => item.label === 'users.index');
+    const routeEdit = sourceEdit(routeResult.projection, routeItem.start, routeItem.length);
+    assert.equal(routeTemplate.replace('|', '').slice(routeEdit.start, routeEdit.end), 'users.index');
+    const routeDefinition = await complete(routeTemplate, [], 'definition');
+    assert.equal(path.resolve(routeDefinition.items[0].path), routesPath);
+    const unfinished = await complete('@model Post\n@inherits DotBlaze.DotBlazePage<Post>\n{{ Route("|');
+    assert.ok(unfinished.items.some(item => item.label === 'users.index'));
+    const url = await complete('@model Post\n{{ DotBlaze.Url.Route("|") }}');
+    assert.ok(url.items.some(item => item.label === 'users.index'));
+    const other = await complete('@model Post\n{{ Demo.Other.Route("|") }}');
+    assert.ok(!other.items.some(item => item.tags.includes('Route')));
+    const changedRoutes = await complete(routeTemplate, [{ path: routesPath, text: routesText.replace('"users.index"', '"users.changed"') }]);
+    assert.ok(changedRoutes.items.some(item => item.label === 'users.changed'));
+    assert.ok(!changedRoutes.items.some(item => item.label === 'users.index'));
+    const contextText = '@model ContextModel\n{{ Model. }}';
+    const contextProjection = projectCSharp(contextText, contextText.indexOf('Model.') + 6, '@using Demo');
+    for (const configuration of ['Debug', 'Release', 'Debug']) {
+      const results = await client.request({ project, configuration, targetFramework: 'net10.0', source: contextProjection.source, position: contextProjection.position, overlays: [] }, token);
+      assert.ok(results.some(item => item.label === configuration + 'Only'), 'MSBuild context is reloaded for ' + configuration);
+      assert.ok(!results.some(item => item.label === (configuration === 'Debug' ? 'ReleaseOnly' : 'DebugOnly')));
+    }
+    const invalidBlade = '😀\r\n  @endif';
+    const bladeErrors = await client.request({ project, source: invalidBlade, position: 0, overlays: [], operation: 'bladeDiagnostics' }, token);
+    assert.equal(bladeErrors.length, 1);
+    assert.equal(bladeErrors[0].start, invalidBlade.indexOf('@endif'));
+    assert.equal(bladeErrors[0].code, 'BLADE001');
+    assert.deepEqual(await client.request({ project, source: '@if (true)\n<p>OK</p>\n@endif', position: 0, overlays: [], operation: 'bladeDiagnostics' }, token), []);
     const cancelled = await client.request({}, { isCancellationRequested: true });
     assert.deepEqual(cancelled, []);
   } finally {

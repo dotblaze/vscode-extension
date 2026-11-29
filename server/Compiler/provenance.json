@@ -1,0 +1,7 @@
+{
+  "repository": "https://github.com/dotblaze/framework",
+  "baseCommit": "d0f47d3e9436e383ba0a2e3f22c56f36a6ba89e0",
+  "source": "src/DotBlaze/build/BladeCompiler.cs",
+  "localChanges": "Adds Validate(source, viewPath) returning the first compiler error at original UTF-16 offsets; strict compilation is unchanged.",
+  "normalizedSha256": "63f53f14c0f9ff1d9f124d877a2f29682b0442759283cdb38bd8bcd911b88cfd"
+}

@@ -12,6 +12,10 @@ function mappedRange(document, projection, value) {
 
 function registerSemantics(context, query) {
   const language = 'dotblaze-blade';
+  const metadata = new Map();
+  context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider('dotblaze-metadata', {
+    provideTextDocumentContent: uri => metadata.get(uri.toString()) || '// Metadata unavailable. Request the definition again.'
+  }), vscode.workspace.onDidCloseTextDocument(document => { if (document.uri.scheme === 'dotblaze-metadata') metadata.delete(document.uri.toString()); }), { dispose: () => metadata.clear() });
   context.subscriptions.push(vscode.languages.registerHoverProvider(language, {
     async provideHover(document, position, token) {
       const result = await query(document, position, token, 'hover');
@@ -31,6 +35,12 @@ function registerSemantics(context, query) {
       const result = await query(document, position, token, 'definition');
       if (!result?.items) return [];
       return result.items.flatMap(value => {
+        if (value.metadata) {
+          const hash = require('node:crypto').createHash('sha256').update(value.content).digest('hex');
+          const uri = vscode.Uri.from({ scheme: 'dotblaze-metadata', path: '/' + hash + '/' + value.name.replace(/[^A-Za-z0-9_.-]/g, '_') + '.cs' });
+          metadata.set(uri.toString(), value.content);
+          return [new vscode.Location(uri, new vscode.Range(value.startLine, value.startCharacter, value.endLine, value.endCharacter))];
+        }
         if (value.generated) {
           const range = mappedRange(document, result.projection, value);
           return range ? [new vscode.Location(document.uri, range)] : [];
