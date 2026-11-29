@@ -9,13 +9,25 @@ Initial, locally installable VS Code extension for DotBlaze's `.blade.html` temp
 - Blade comments, escaped directives/echoes and `@verbatim` regions.
 - Comment toggling, bracket pairing, directive folding, and `db-` snippets (e.g. `db-foreach`, `db-section`, `db-component`). Use **Insert Snippet** or completion suggestions.
 - Emmet HTML mapping and Tailwind language mapping. Install Tailwind CSS IntelliSense separately and use a configured Tailwind project.
+- **Autocomplete** for `@` directives (with existing snippets), literal view names in `@extends`, `@include`, `@includeIf`, and anonymous component names after `<x-` or `</x-`. Local vendor namespaces are included. Use **Ctrl+Space** to request suggestions inside strings if your editor settings disable them.
+- **HTML completion** for tags, closing tags, attributes and standard attribute values via `vscode-html-languageservice`. Blade/C# regions are masked without changing source positions.
+- **Semantic C# completion** powered by a bundled Roslyn service: `Model.` members, inherited members, chained access, local variables and `foreach` variables in common Blade C# regions. Honors `@model`, `@using`, `@inject`, `@inherits` and ancestor `_ViewImports.cshtml`; open C# buffers are overlaid without saving.
 - **Go to Definition** (F12/Ctrl+click) for literal `@extends`, `@include`, `@includeIf` view names and anonymous `<x-name>` components, including dotted names and local `vendor` overrides.
 
-Navigation checks `.blade.html` and `.cshtml` under the current application's `resources/views`, not other applications in the workspace. Missing views produce no result. It does not build/run your application, execute workspace code, access the network, or load NuGet assemblies. There are no runtime npm dependencies.
+Navigation checks `.blade.html` and `.cshtml` under the current application's `resources/views`, not other applications in the workspace. Missing views produce no result. Blade navigation and HTML completion do not execute workspace code. The HTML language service and Roslyn service are included in the VSIX.
+
+## C# IntelliSense setup
+
+1. Install the **.NET 10 SDK** on the machine running the extension (including a remote extension host). No separate C# extension is required.
+2. Open a **trusted, filesystem-backed workspace** containing the application. There must be exactly one `.csproj` beside `resources/`.
+3. Run `dotnet restore` for that project yourself. The extension does not restore packages automatically.
+4. Declare a type with `@model` (and `@using`/`_ViewImports.cshtml` as needed), then type `{{ Model. }}` or press **Ctrl+Space** in a C# expression.
+
+The first request loads the project; subsequent requests reuse it. Saved source/project changes invalidate the loaded project. Errors are reported in **Output → DotBlaze C#**. Existing source generators and project references are handled by Roslyn/MSBuild, so **project loading can execute MSBuild tasks and generators**; C# completion is disabled in Restricted Mode and virtual workspaces. Syntax highlighting and Blade/HTML completion remain available there.
 
 ## Install locally
 
-Requires Node.js 22+ for development/packaging and VS Code 1.96+ to use.
+Requires Node.js 22+ and the .NET 10 SDK for development/packaging, and VS Code 1.96+ to use. The .NET 10 SDK is also required for C# completion at runtime.
 
 Clone the standalone extension repository:
 
@@ -52,18 +64,25 @@ src/
   extension.js             Extension activation and definition provider
   blade/
     navigation.js          Blade reference extraction and safe view paths
+    completion.js          Completion contexts, directives and HTML projection
+    completionProvider.js  VS Code completion and local view discovery
+    csharpProjection.js    Blade C# regions and mapped completion edits
+    csharpProvider.js      Trusted project discovery and editor integration
+    csharpClient.js        Roslyn process lifecycle and request transport
   test/
+    completion.test.js     Completion contexts, paths and HTML service tests
     navigation.test.js     Unit tests and manifest checks
     editor.js              VS Code integration tests
     grammar.js             TextMate grammar checks
     run-editor.js          Isolated editor test launcher and temporary fixtures
+server/                    .NET Roslyn completion service (published to server/dist)
 syntaxes/                  DotBlaze TextMate grammar
 snippets/                  Blade snippets
 blade.configuration.json   Language comments, brackets and folding
 package.json               Extension manifest and development scripts
 ```
 
-Unlike Laravel's TypeScript/bundled build, this extension runs JavaScript directly from `src/extension.js`; no compilation or `dist/` directory is needed. Tests stay in `src/test/` and are excluded from the VSIX. Laravel-specific PHP, Artisan and LSP infrastructure is not included.
+The JavaScript extension runs directly from `src/extension.js`. `npm run build:server` publishes the .NET service to `server/dist/`; F5, editor tests and VSIX packaging invoke this build automatically. Tests stay in `src/test/` and are excluded from the VSIX. Laravel-specific PHP and Artisan infrastructure is not included.
 
 ## Develop and test
 
@@ -71,18 +90,23 @@ Open this directory in VS Code and press F5 to launch an Extension Development H
 
 ```sh
 npm test
+npm run test:csharp
 npm run test:editor
 npm run package
 ```
 
 `test:editor` downloads a test VS Code via `@vscode/test-electron` by default. Set `VSCODE_EXECUTABLE_PATH` to use an existing VS Code executable instead. It uses an isolated temporary application, user profile, and extensions directory; it does not install the extension in your normal profile. On headless Linux run `xvfb-run -a npm run test:editor`.
 
-The editor test uses the actual built-in HTML/C# TextMate grammars and checks tokenization, activation, filename association, definition navigation, language defaults and folding. Unit tests cover reference extraction, path safety and manifest wiring.
+The editor test uses the actual built-in HTML/C# TextMate grammars and checks tokenization, activation, filename association, definition navigation, directive/view/component/HTML/C# completion, language defaults and folding. Unit tests cover reference extraction, completion contexts, HTML/C# projection, trust guards, path safety and manifest wiring. `test:csharp` restores an isolated temporary project and verifies real Roslyn completion, inherited members, locals, chained access and unsaved C# source.
 
 ## Deliberate limits
 
-This is syntax highlighting, **not C# IntelliSense**. There is no semantic completion, type checking, rename, formatter, route completion, or diagnostics. HTML language-server completion is not provided merely by embedding HTML grammar; Emmet is available instead. Use Razor views for existing C# IntelliSense.
+C# IntelliSense currently means **semantic completion**, not a complete language server: no C# diagnostics, hover, signature help, rename or C# Go to Definition. No formatter or route completion is provided.
+
+The C# projection covers encoded/raw echoes, `@csharp`/`@php` blocks and inline statements, common conditional/loop arguments and local `foreach` scope. It is not the framework compiler: switch/forelse edge cases, interpolated-string expression nesting, custom directives, dynamic models and full Razor semantics are not guaranteed. Requests use the project's default target framework/configuration. Completion edits that extend outside the active mapped C# region are discarded rather than risking template corruption.
+
+Blade view/component completion only discovers local views under the current application's `resources/views`; it does not execute projects or resolve NuGet/custom component renderers. C# completion separately loads the project through MSBuild in trusted workspaces. HTML projection is lexical, not a full C# parser: unusual C# strings and nested mixed-language constructs can confuse its boundaries. It does not provide JavaScript/CSS IntelliSense or custom HTML component attributes.
 
 Navigation is best-effort static lookup, not a Blade/C# parser: dynamic references, conditional includes, Live class/view overrides, custom component renderers and embedded NuGet views are not resolved. Comments/verbatim are excluded, but arbitrary C# strings or script contents may look like references. Folding markers cover multiline directive blocks; inline `@section`/`@csharp` expressions and `@empty` inside `@forelse` are not parsed structurally. A language service is the upgrade path when exact semantic navigation/folding is needed.
 
-Full C# support needs a proof of concept for generated-document/source-position mapping and language-service integration before promising compiler-equivalent behavior. See the [framework roadmap](https://github.com/dotblaze/framework/blob/1.x/docs/roadmap.md#editor-tooling) for the remaining editor and package-author ecosystem work.
+Compiler-equivalent C# support still needs the framework's authoritative generated-document/source maps; the current Roslyn integration uses its own completion-only projection. See the [framework roadmap](https://github.com/dotblaze/framework/blob/1.x/docs/roadmap.md#editor-tooling) for the remaining editor and package-author ecosystem work.

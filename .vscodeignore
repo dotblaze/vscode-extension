@@ -1,5 +1,4 @@
 .github/**
-node_modules/**
 src/test/**
 .vscode/**
 .vscode-test/**
@@ -7,3 +6,7 @@ package-lock.json
 *.vsix
 *.log
 .gitignore
+server/bin/**
+server/obj/**
+server/*.cs
+server/*.csproj

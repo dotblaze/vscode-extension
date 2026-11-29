@@ -2,6 +2,7 @@
 
 const vscode = require('vscode');
 const { references, viewPath } = require('./blade/navigation');
+const { provideCompletionItems } = require('./blade/completionProvider');
 
 async function definitions(document, position, token) {
   const offset = document.offsetAt(position);
@@ -28,9 +29,13 @@ async function definitions(document, position, token) {
 }
 
 function activate(context) {
+  require('./blade/csharpProvider').registerCSharp(context);
   context.subscriptions.push(vscode.languages.registerDefinitionProvider('dotblaze-blade', {
     provideDefinition: definitions
   }));
+  context.subscriptions.push(vscode.languages.registerCompletionItemProvider('dotblaze-blade', {
+    provideCompletionItems
+  }, '@', '<', '/', '-', '.', ':', "'", '"', ' ', '='));
 }
 
 module.exports = { activate };

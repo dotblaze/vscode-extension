@@ -10,10 +10,14 @@
   "engines": { "vscode": "^1.96.0" },
   "categories": ["Programming Languages", "Snippets"],
   "main": "./src/extension.js",
-  "capabilities": { "untrustedWorkspaces": { "supported": true }, "virtualWorkspaces": true },
+  "capabilities": { "untrustedWorkspaces": { "supported": "limited", "description": "C# IntelliSense is disabled in Restricted Mode because MSBuild project loading can execute project tasks." }, "virtualWorkspaces": true },
   "scripts": {
     "test": "node --test src/test/*.test.js",
+    "build:server": "dotnet publish server/DotBlaze.LanguageServer.csproj -c Release -o server/dist --nologo",
+    "test:csharp": "npm run build:server && node --test src/test/csharp.integration.js",
+    "pretest:editor": "npm run build:server",
     "test:editor": "node src/test/run-editor.js",
+    "vscode:prepublish": "npm run build:server",
     "package": "vsce package --skip-license"
   },
   "contributes": {
@@ -41,5 +45,6 @@
     "@vscode/vsce": "^3.6.0",
     "vscode-oniguruma": "^2.0.1",
     "vscode-textmate": "^9.2.0"
-  }
+  },
+  "dependencies": {"vscode-html-languageservice":"^5.6.2"}
 }

@@ -2,3 +2,6 @@ node_modules/
 .vscode-test/
 *.vsix
 *.log
+server/bin/
+server/obj/
+server/dist/

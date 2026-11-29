@@ -4,6 +4,7 @@
     "name": "Run DotBlaze Extension",
     "type": "extensionHost",
     "request": "launch",
+    "preLaunchTask": "npm: build:server",
     "args": ["--extensionDevelopmentPath=${workspaceFolder}"]
   }]
 }

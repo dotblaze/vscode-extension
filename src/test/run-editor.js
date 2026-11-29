@@ -4,6 +4,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { runTests } = require('@vscode/test-electron');
+const { execFileSync } = require('node:child_process');
 
 async function main() {
   const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'dotblaze-editor-'));
@@ -20,6 +21,10 @@ async function main() {
       await fs.mkdir(path.dirname(file), { recursive: true });
       await fs.writeFile(file, content);
     }
+    await fs.writeFile(path.join(workspace, 'Demo.csproj'), '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>');
+    await fs.writeFile(path.join(workspace, 'Post.cs'), 'namespace Demo; public class Post { public string Title {get;set;} = ""; } public class Page<T> { public T Model {get;set;} = default!; }');
+    await fs.writeFile(path.join(workspace, 'resources/views/_ViewImports.cshtml'), '@using Demo\n@inherits Demo.Page<TModel>');
+    execFileSync('dotnet', ['restore', path.join(workspace, 'Demo.csproj'), '--nologo'], { cwd: workspace, stdio: 'pipe', timeout: 60000 });
     await runTests({
       vscodeExecutablePath: process.env.VSCODE_EXECUTABLE_PATH || undefined,
       extensionDevelopmentPath: path.resolve(__dirname, '../..'),
