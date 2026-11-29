@@ -1,0 +1,21 @@
+{
+  "Model": { "prefix": "db-model", "body": "@model ${1:ViewModel}", "description": "Declare the C# view model" },
+  "Layout": { "prefix": "db-extends", "body": "@extends('${1:layouts.app}')", "description": "Use a layout" },
+  "Section": { "prefix": "db-section", "body": ["@section('${1:content}')", "\t$0", "@endsection"], "description": "Layout section" },
+  "Yield": { "prefix": "db-yield", "body": "@yield('${1:content}')", "description": "Render a section" },
+  "Include": { "prefix": "db-include", "body": "@include('${1:partials.alert}')", "description": "Include a view" },
+  "If": { "prefix": "db-if", "body": ["@if (${1:Model.Visible})", "\t$0", "@endif"], "description": "C# conditional" },
+  "For each": { "prefix": "db-foreach", "body": ["@foreach (var ${1:item} in ${2:Model.Items})", "\t$0", "@endforeach"], "description": "Iterate a C# collection" },
+  "For else": { "prefix": "db-forelse", "body": ["@forelse (var ${1:item} in ${2:Model.Items})", "\t$0", "@empty", "\t<p>No items.</p>", "@endforelse"], "description": "Collection with an empty state" },
+  "C#": { "prefix": "db-csharp", "body": ["@csharp", "\t$0", "@endcsharp"], "description": "C# statements (not PHP)" },
+  "Echo": { "prefix": "db-echo", "body": "{{ ${1:Model.Name} }}", "description": "HTML-encoded C# expression" },
+  "CSRF": { "prefix": "db-csrf", "body": "@csrf", "description": "Anti-forgery token" },
+  "Method": { "prefix": "db-method", "body": "@method('${1:PUT}')", "description": "HTTP method override" },
+  "Auth": { "prefix": "db-auth", "body": ["@auth", "\t$0", "@endauth"], "description": "Authenticated content" },
+  "Policy": { "prefix": "db-can", "body": ["@can(\"${1:update}\", ${2:Model})", "\t$0", "@endcan"], "description": "Authorized content" },
+  "Error": { "prefix": "db-error", "body": ["@error(\"${1:Title}\")", "\t<p>{{ message }}</p>", "@enderror"], "description": "Validation error" },
+  "Component": { "prefix": "db-component", "body": ["<x-${1:alert}>", "\t$0", "</x-${1:alert}>"], "description": "Anonymous view component" },
+  "Live": { "prefix": "db-live", "body": "<live:${1:counter} />", "description": "Live component" },
+  "Push": { "prefix": "db-push", "body": ["@push('${1:scripts}')", "\t$0", "@endpush"], "description": "Push content onto a stack" },
+  "Comment": { "prefix": "db-comment", "body": "{{-- $0 --}}", "description": "Server-side Blade comment" }
+}

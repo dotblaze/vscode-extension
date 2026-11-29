@@ -1,0 +1,88 @@
+# DotBlaze for VS Code
+
+Initial, locally installable VS Code extension for DotBlaze's `.blade.html` templates. Not published to the Marketplace. The manifest's `dotblaze` publisher is the intended identifier, not a claim that a publisher account has been registered. Licensing and publisher ownership must be resolved before public distribution.
+
+## Features
+
+- Dedicated **DotBlaze Blade** language (`dotblaze-blade`), separate from PHP Blade.
+- HTML and C# highlighting using VS Code's built-in grammars: encoded/raw echoes, directive arguments, `@csharp` blocks, and the legacy `@php` alias (also C#).
+- Blade comments, escaped directives/echoes and `@verbatim` regions.
+- Comment toggling, bracket pairing, directive folding, and `db-` snippets (e.g. `db-foreach`, `db-section`, `db-component`). Use **Insert Snippet** or completion suggestions.
+- Emmet HTML mapping and Tailwind language mapping. Install Tailwind CSS IntelliSense separately and use a configured Tailwind project.
+- **Go to Definition** (F12/Ctrl+click) for literal `@extends`, `@include`, `@includeIf` view names and anonymous `<x-name>` components, including dotted names and local `vendor` overrides.
+
+Navigation checks `.blade.html` and `.cshtml` under the current application's `resources/views`, not other applications in the workspace. Missing views produce no result. It does not build/run your application, execute workspace code, access the network, or load NuGet assemblies. There are no runtime npm dependencies.
+
+## Install locally
+
+Requires Node.js 22+ for development/packaging and VS Code 1.96+ to use.
+
+Clone the standalone extension repository:
+
+```sh
+git clone https://github.com/dotblaze/vscode-extension.git
+cd vscode-extension
+npm ci
+npm test
+npm run package
+code --install-extension dotblaze-vscode-0.1.0.vsix
+```
+
+Alternatively use **Extensions: Install from VSIX...**. Reload the window after installing. Open a `.blade.html` file: the status bar should say **DotBlaze Blade**. Existing projects that explicitly associate these files with `blade` must change that association:
+
+```json
+{
+  "files.associations": { "*.blade.html": "dotblaze-blade" },
+  "emmet.includeLanguages": { "dotblaze-blade": "html" },
+  "tailwindCSS.includeLanguages": { "dotblaze-blade": "html" },
+  "[dotblaze-blade]": { "editor.formatOnSave": false }
+}
+```
+
+These language mappings are also extension defaults. Workspace/user settings can override them. Remove the old `onecentlin.laravel-blade` recommendation for DotBlaze; it can remain installed for actual PHP projects. No Marketplace recommendation is added until this extension is published.
+
+## Project structure
+
+The source layout follows [Laravel's VS Code extension](https://github.com/laravel/vs-code-extension), keeping only directories needed by DotBlaze:
+
+```text
+.github/workflows/          CI checks
+.vscode/                   Extension Development Host launch configuration
+src/
+  extension.js             Extension activation and definition provider
+  blade/
+    navigation.js          Blade reference extraction and safe view paths
+  test/
+    navigation.test.js     Unit tests and manifest checks
+    editor.js              VS Code integration tests
+    grammar.js             TextMate grammar checks
+    run-editor.js          Isolated editor test launcher and temporary fixtures
+syntaxes/                  DotBlaze TextMate grammar
+snippets/                  Blade snippets
+blade.configuration.json   Language comments, brackets and folding
+package.json               Extension manifest and development scripts
+```
+
+Unlike Laravel's TypeScript/bundled build, this extension runs JavaScript directly from `src/extension.js`; no compilation or `dist/` directory is needed. Tests stay in `src/test/` and are excluded from the VSIX. Laravel-specific PHP, Artisan and LSP infrastructure is not included.
+
+## Develop and test
+
+Open this directory in VS Code and press F5 to launch an Extension Development Host.
+
+```sh
+npm test
+npm run test:editor
+npm run package
+```
+
+`test:editor` downloads a test VS Code via `@vscode/test-electron` by default. Set `VSCODE_EXECUTABLE_PATH` to use an existing VS Code executable instead. It uses an isolated temporary application, user profile, and extensions directory; it does not install the extension in your normal profile. On headless Linux run `xvfb-run -a npm run test:editor`.
+
+The editor test uses the actual built-in HTML/C# TextMate grammars and checks tokenization, activation, filename association, definition navigation, language defaults and folding. Unit tests cover reference extraction, path safety and manifest wiring.
+
+## Deliberate limits
+
+This is syntax highlighting, **not C# IntelliSense**. There is no semantic completion, type checking, rename, formatter, route completion, or diagnostics. HTML language-server completion is not provided merely by embedding HTML grammar; Emmet is available instead. Use Razor views for existing C# IntelliSense.
+
+Navigation is best-effort static lookup, not a Blade/C# parser: dynamic references, conditional includes, Live class/view overrides, custom component renderers and embedded NuGet views are not resolved. Comments/verbatim are excluded, but arbitrary C# strings or script contents may look like references. Folding markers cover multiline directive blocks; inline `@section`/`@csharp` expressions and `@empty` inside `@forelse` are not parsed structurally. A language service is the upgrade path when exact semantic navigation/folding is needed.
+
+Full C# support needs a proof of concept for generated-document/source-position mapping and language-service integration before promising compiler-equivalent behavior. See the [framework roadmap](https://github.com/dotblaze/framework/blob/1.x/docs/roadmap.md#editor-tooling) for the remaining editor and package-author ecosystem work.

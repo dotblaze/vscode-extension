@@ -1,0 +1,19 @@
+{
+  "comments": { "blockComment": ["{{--", "--}}"] },
+  "brackets": [["{", "}"], ["[", "]"], ["(", ")"]],
+  "autoClosingPairs": [
+    { "open": "{{--", "close": "--}}", "notIn": ["string", "comment"] },
+    { "open": "{", "close": "}", "notIn": ["string", "comment"] },
+    { "open": "[", "close": "]", "notIn": ["string", "comment"] },
+    { "open": "(", "close": ")", "notIn": ["string", "comment"] },
+    { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
+    { "open": "'", "close": "'", "notIn": ["string", "comment"] }
+  ],
+  "surroundingPairs": [["{", "}"], ["[", "]"], ["(", ")"], ["\"", "\""], ["'", "'"]],
+  "folding": {
+    "markers": {
+      "start": "^\\s*@(if|unless|isset|empty|auth|guest|can|cannot|env|production|error|foreach|forelse|for|while|switch|section|push|prepend|once|csharp|php|verbatim)\\b",
+      "end": "^\\s*@(endif|endunless|endisset|endempty|endauth|endguest|endcan|endcannot|endenv|endproduction|enderror|endforeach|endforelse|endfor|endwhile|endswitch|endsection|stop|overwrite|append|show|endpush|endprepend|endonce|endcsharp|endphp|endverbatim)\\b"
+    }
+  }
+}

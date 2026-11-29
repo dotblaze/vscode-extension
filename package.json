@@ -1,0 +1,45 @@
+{
+  "name": "dotblaze-vscode",
+  "displayName": "DotBlaze",
+  "description": "DotBlaze Blade language support: HTML templates with C# expressions, snippets, and local view navigation.",
+  "version": "0.1.0",
+  "publisher": "dotblaze",
+  "private": true,
+  "repository": { "type": "git", "url": "https://github.com/dotblaze/vscode-extension.git" },
+  "license": "UNLICENSED",
+  "engines": { "vscode": "^1.96.0" },
+  "categories": ["Programming Languages", "Snippets"],
+  "main": "./src/extension.js",
+  "capabilities": { "untrustedWorkspaces": { "supported": true }, "virtualWorkspaces": true },
+  "scripts": {
+    "test": "node --test src/test/*.test.js",
+    "test:editor": "node src/test/run-editor.js",
+    "package": "vsce package --skip-license"
+  },
+  "contributes": {
+    "languages": [{
+      "id": "dotblaze-blade",
+      "aliases": ["DotBlaze Blade"],
+      "extensions": [".blade.html"],
+      "configuration": "./blade.configuration.json"
+    }],
+    "grammars": [{
+      "language": "dotblaze-blade",
+      "scopeName": "text.html.dotblaze",
+      "path": "./syntaxes/dotblaze.tmLanguage.json",
+      "embeddedLanguages": { "meta.embedded.block.csharp": "csharp", "meta.embedded.inline.csharp": "csharp" }
+    }],
+    "snippets": [{ "language": "dotblaze-blade", "path": "./snippets/blade.json" }],
+    "configurationDefaults": {
+      "emmet.includeLanguages": { "dotblaze-blade": "html" },
+      "tailwindCSS.includeLanguages": { "dotblaze-blade": "html" },
+      "[dotblaze-blade]": { "editor.formatOnSave": false }
+    }
+  },
+  "devDependencies": {
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "^3.6.0",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.2.0"
+  }
+}

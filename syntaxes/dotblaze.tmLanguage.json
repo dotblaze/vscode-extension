@@ -1,0 +1,68 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "DotBlaze Blade",
+  "scopeName": "text.html.dotblaze",
+  "patterns": [{ "include": "#blade" }, { "include": "text.html.basic" }],
+  "injections": {
+    "L:text.html.dotblaze -comment -meta.embedded -meta.verbatim.dotblaze -meta.escaped.dotblaze": {
+      "patterns": [{ "include": "#blade" }]
+    }
+  },
+  "repository": {
+    "blade": {
+      "patterns": [
+        { "name": "comment.block.dotblaze", "begin": "\\{\\{--", "end": "--\\}\\}" },
+        { "name": "meta.escaped.dotblaze", "match": "@@[A-Za-z]*" },
+        { "name": "meta.escaped.dotblaze", "begin": "@\\{\\{", "end": "\\}\\}" },
+        {
+          "name": "meta.verbatim.dotblaze",
+          "begin": "(?<![\\w@])@verbatim\\b",
+          "end": "@endverbatim\\b",
+          "beginCaptures": { "0": { "name": "keyword.control.dotblaze" } },
+          "endCaptures": { "0": { "name": "keyword.control.dotblaze" } }
+        },
+        {
+          "begin": "\\{\\{(?!-)", "end": "\\}\\}",
+          "beginCaptures": { "0": { "name": "punctuation.section.embedded.begin.dotblaze" } },
+          "endCaptures": { "0": { "name": "punctuation.section.embedded.end.dotblaze" } },
+          "contentName": "meta.embedded.inline.csharp",
+          "patterns": [{ "include": "source.cs" }]
+        },
+        {
+          "begin": "\\{!!", "end": "!!\\}",
+          "beginCaptures": { "0": { "name": "punctuation.section.embedded.begin.dotblaze" } },
+          "endCaptures": { "0": { "name": "punctuation.section.embedded.end.dotblaze" } },
+          "contentName": "meta.embedded.inline.csharp",
+          "patterns": [{ "include": "source.cs" }]
+        },
+        {
+          "begin": "(?<![\\w@])@(csharp|php)\\b(?![ \\t]*\\()", "end": "@end\\1\\b",
+          "beginCaptures": { "0": { "name": "keyword.control.dotblaze" } },
+          "endCaptures": { "0": { "name": "keyword.control.dotblaze" } },
+          "contentName": "meta.embedded.block.csharp",
+          "patterns": [{ "include": "source.cs" }]
+        },
+        {
+          "begin": "(?<![\\w@])@(if|elseif|unless|isset|empty|can|cannot|elsecan|elsecannot|env|error|foreach|forelse|for|while|break|continue|switch|case|extends|section|yield|include|includeIf|includeWhen|includeUnless|push|prepend|stack|csharp|php|method|json|lang|choice|checked|selected|disabled|readonly|required|class|style)\\b[ \\t]*(\\()",
+          "end": "\\)",
+          "beginCaptures": { "1": { "name": "keyword.control.dotblaze" }, "2": { "name": "punctuation.section.parens.begin.dotblaze" } },
+          "endCaptures": { "0": { "name": "punctuation.section.parens.end.dotblaze" } },
+          "contentName": "meta.embedded.inline.csharp",
+          "patterns": [{ "include": "#parentheses" }, { "include": "source.cs" }]
+        },
+        {
+          "begin": "^\\s*@(model|using|inject|inherits|addTagHelper|removeTagHelper|tagHelperPrefix|namespace|attribute|implements)\\b",
+          "end": "$",
+          "beginCaptures": { "1": { "name": "keyword.control.dotblaze" } },
+          "contentName": "meta.embedded.inline.csharp",
+          "patterns": [{ "include": "source.cs" }]
+        },
+        { "name": "keyword.control.dotblaze", "match": "(?<![\\w@])@(else|empty|auth|guest|production|endif|endunless|endisset|endempty|endauth|endguest|endcan|endcannot|endenv|endproduction|enderror|endforeach|endforelse|endfor|endwhile|endonce|default|endswitch|endsection|stop|overwrite|append|show|endpush|endprepend|once|csrf|break|continue)\\b" }
+      ]
+    },
+    "parentheses": {
+      "begin": "\\(", "end": "\\)",
+      "patterns": [{ "include": "#parentheses" }, { "include": "source.cs" }]
+    }
+  }
+}
