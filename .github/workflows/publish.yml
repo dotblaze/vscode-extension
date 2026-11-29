@@ -1,0 +1,58 @@
+name: Publish
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Validate release tag and publisher
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const manifest = require('./package.json');
+          assert.equal(process.env.RELEASE_TAG, `v${manifest.version}`, 'Tag must match package.json version');
+          assert.equal(manifest.publisher, 'dotblaze', 'Publisher must match the trusted publishing policy');
+          NODE
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:csharp
+      - run: xvfb-run -a npm run test:editor
+      - name: Package extension
+        run: npm run package -- --out extension.vsix
+      - name: Publish to VS Code Marketplace with OIDC
+        run: npx --no-install vsce publish --oidc --packagePath extension.vsix
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$RELEASE_TAG" extension.vsix \
+            --verify-tag \
+            --title "$RELEASE_TAG" \
+            --generate-notes

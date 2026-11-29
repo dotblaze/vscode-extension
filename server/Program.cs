@@ -35,6 +35,12 @@ while (await Console.In.ReadLineAsync() is { } line)
         }
         var current = solution.GetProject(project.Id)!;
         var document = current.AddDocument("__DotBlazeCompletion.cs", SourceText.From(request.Source));
+        if (request.Operation != "completion")
+        {
+            var semanticItems = await Semantics.Query(document, request.Position, request.Operation, request.NewName);
+            Console.WriteLine(JsonSerializer.Serialize(new { id = request.Id, items = semanticItems }, json));
+            continue;
+        }
         var service = CompletionService.GetService(document) ?? throw new InvalidOperationException("C# completion service unavailable");
         var completions = await service.GetCompletionsAsync(document, request.Position);
         var items = new List<object>();
@@ -60,4 +66,4 @@ while (await Console.In.ReadLineAsync() is { } line)
 }
 
 record Overlay(string Path, string Text);
-record Request(int Id, string Project, string Source, int Position, Overlay[] Overlays);
+record Request(int Id, string Project, string Source, int Position, Overlay[] Overlays, string Operation = "completion", string? NewName = null);

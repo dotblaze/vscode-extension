@@ -22,11 +22,11 @@ test('Roslyn completes actual project types, inheritance, locals and unsaved sou
     await fs.writeFile(modelPath, model);
     execFileSync('dotnet', ['restore', project, '--nologo'], { cwd: root, stdio: 'pipe', timeout: 60000 });
     client = new CSharpClient(path.resolve(__dirname, '../../server/dist/DotBlaze.LanguageServer.dll'), root, value => process.stderr.write(value));
-    async function complete(template, overlays = []) {
+    async function complete(template, overlays = [], operation = 'completion', newName) {
       const offset = template.indexOf('|');
       const projection = projectCSharp(template.replace('|', ''), offset, '@using Demo\n@inherits Demo.Page<TModel>');
       assert.ok(projection);
-      const items = await client.request({ project, source: projection.source, position: projection.position, overlays }, token);
+      const items = await client.request({ project, source: projection.source, position: projection.position, overlays, operation, newName }, token);
       return { items, projection };
     }
     const first = await complete('@model Post\n{{ Model.| }}');
@@ -44,6 +44,27 @@ test('Roslyn completes actual project types, inheritance, locals and unsaved sou
     const item = partial.items.find(item => item.label === 'Title');
     assert.ok(item);
     assert.equal(item.length, 2);
+    const hover = await complete('@model Post\n{{ Model.Ti|tle }}', [], 'hover');
+    assert.ok(hover.items[0].sections.some(section => section.text.includes('Title')));
+    const definition = await complete('@model Post\n{{ Model.Ti|tle }}', [], 'definition');
+    assert.equal(path.resolve(definition.items[0].path), modelPath);
+    const highlights = await complete('@model Post\n{{ Model.Ti|tle }}\n{{ Model.Title }}\n{{-- Model.Title --}}', [], 'highlights');
+    assert.equal(highlights.items.length, 2);
+    for (const value of highlights.items) assert.ok(sourceEdit(highlights.projection, value.start, value.length, true));
+    const signature = await complete('@model Post\n{{ Model.Title.Substring(0, |1) }}', [], 'signature');
+    assert.ok(signature.items.some(value => value.parameters.length === 2 && value.activeParameter === 1));
+    const local = '@model Post\n@foreach (var entry in Model.Items)\n{{ en|try.Title }} {{ entry.Id }}\n@endforeach';
+    const renamed = await complete(local, [], 'localRename');
+    assert.equal(renamed.items.length, 3);
+    await assert.rejects(complete(local, [], 'localRename', 'class'), /Invalid C# identifier/);
+    await assert.rejects(complete(local, [], 'localRename', 'Model'), /conflicts/);
+    assert.equal((await complete(local, [], 'localRename', 'row')).items.length, 3);
+    const scoped = await complete('@model Post\n@foreach (var entry in Model.Items)\n{{ en|try.Title }}\n@endforeach\n@foreach (var entry in Model.Items)\n{{ entry.Title }}\n@endforeach', [], 'highlights');
+    assert.equal(scoped.items.length, 2, 'same spelling in another scope is not highlighted');
+    const localDefinition = await complete(local, [], 'definition');
+    assert.ok(localDefinition.items[0].generated);
+    assert.ok(sourceEdit(localDefinition.projection, localDefinition.items[0].start, localDefinition.items[0].length, true));
+    assert.equal((await complete('@model Post\n{{ Model.Ti|tle }}', [], 'localRename')).items.length, 0);
     const cancelled = await client.request({}, { isCancellationRequested: true });
     assert.deepEqual(cancelled, []);
   } finally {

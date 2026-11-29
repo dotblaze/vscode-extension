@@ -5,12 +5,27 @@
   "version": "0.1.0",
   "publisher": "dotblaze",
   "private": true,
-  "repository": { "type": "git", "url": "https://github.com/dotblaze/vscode-extension.git" },
-  "license": "UNLICENSED",
-  "engines": { "vscode": "^1.96.0" },
-  "categories": ["Programming Languages", "Snippets"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dotblaze/vscode-extension.git"
+  },
+  "homepage": "https://github.com/dotblaze/vscode-extension#readme",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Snippets"
+  ],
   "main": "./src/extension.js",
-  "capabilities": { "untrustedWorkspaces": { "supported": "limited", "description": "C# IntelliSense is disabled in Restricted Mode because MSBuild project loading can execute project tasks." }, "virtualWorkspaces": true },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "C# IntelliSense is disabled in Restricted Mode because MSBuild project loading can execute project tasks."
+    },
+    "virtualWorkspaces": true
+  },
   "scripts": {
     "test": "node --test src/test/*.test.js",
     "build:server": "dotnet publish server/DotBlaze.LanguageServer.csproj -c Release -o server/dist --nologo",
@@ -20,31 +35,56 @@
     "vscode:prepublish": "npm run build:server",
     "package": "vsce package --skip-license"
   },
+  "icon": "./icon.ico",
   "contributes": {
-    "languages": [{
-      "id": "dotblaze-blade",
-      "aliases": ["DotBlaze Blade"],
-      "extensions": [".blade.html"],
-      "configuration": "./blade.configuration.json"
-    }],
-    "grammars": [{
-      "language": "dotblaze-blade",
-      "scopeName": "text.html.dotblaze",
-      "path": "./syntaxes/dotblaze.tmLanguage.json",
-      "embeddedLanguages": { "meta.embedded.block.csharp": "csharp", "meta.embedded.inline.csharp": "csharp" }
-    }],
-    "snippets": [{ "language": "dotblaze-blade", "path": "./snippets/blade.json" }],
+    "languages": [
+      {
+        "id": "dotblaze-blade",
+        "aliases": [
+          "DotBlaze Blade"
+        ],
+        "extensions": [
+          ".blade.html"
+        ],
+        "configuration": "./blade.configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "dotblaze-blade",
+        "scopeName": "text.html.dotblaze",
+        "path": "./syntaxes/dotblaze.tmLanguage.json",
+        "embeddedLanguages": {
+          "meta.embedded.block.csharp": "csharp",
+          "meta.embedded.inline.csharp": "csharp"
+        }
+      }
+    ],
+    "snippets": [
+      {
+        "language": "dotblaze-blade",
+        "path": "./snippets/blade.json"
+      }
+    ],
     "configurationDefaults": {
-      "emmet.includeLanguages": { "dotblaze-blade": "html" },
-      "tailwindCSS.includeLanguages": { "dotblaze-blade": "html" },
-      "[dotblaze-blade]": { "editor.formatOnSave": false }
+      "emmet.includeLanguages": {
+        "dotblaze-blade": "html"
+      },
+      "tailwindCSS.includeLanguages": {
+        "dotblaze-blade": "html"
+      },
+      "[dotblaze-blade]": {
+        "editor.formatOnSave": false
+      }
     }
   },
   "devDependencies": {
     "@vscode/test-electron": "^2.5.2",
-    "@vscode/vsce": "^3.6.0",
+    "@vscode/vsce": "^4.1.1",
     "vscode-oniguruma": "^2.0.1",
     "vscode-textmate": "^9.2.0"
   },
-  "dependencies": {"vscode-html-languageservice":"^5.6.2"}
+  "dependencies": {
+    "vscode-html-languageservice": "^5.6.2"
+  }
 }

@@ -59,4 +59,11 @@ async function provideCompletionItems(document, position, token) {
   }), result.isIncomplete);
 }
 
-module.exports = { provideCompletionItems };
+function provideDocumentHighlights(document, position, token) {
+  if (token.isCancellationRequested || context(document.getText(), document.offsetAt(position))?.kind !== 'html') return [];
+  const projected = TextDocument.create(document.uri.toString(), 'html', document.version, htmlProjection(document.getText()));
+  return html.findDocumentHighlights(projected, position, html.parseHTMLDocument(projected))
+    .map(value => new vscode.DocumentHighlight(range(value.range), vscode.DocumentHighlightKind.Text));
+}
+
+module.exports = { provideCompletionItems, provideDocumentHighlights };

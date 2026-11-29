@@ -16,7 +16,14 @@ test('C# completion never reads projects or starts processes in restricted/virtu
       createFileSystemWatcher: () => watcher,
       getWorkspaceFolder: () => { throw new Error('must not access workspace'); }
     },
-    languages: { registerCompletionItemProvider: (_, value) => { provider = value; return disposable; } }
+    languages: {
+      registerCompletionItemProvider: (_, value) => { provider = value; return disposable; },
+      registerHoverProvider: () => disposable,
+      registerDefinitionProvider: () => disposable,
+      registerDocumentHighlightProvider: () => disposable,
+      registerSignatureHelpProvider: () => disposable,
+      registerRenameProvider: () => disposable
+    }
   };
   Module._load = function(name, ...args) { return name === 'vscode' ? vscode : original.call(this, name, ...args); };
   try {

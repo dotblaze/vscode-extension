@@ -4,6 +4,7 @@ const path = require('node:path');
 const vscode = require('vscode');
 const { projectCSharp, sourceEdit } = require('./csharpProjection');
 const { CSharpClient } = require('./csharpClient');
+const { registerSemantics } = require('./semanticProviders');
 
 function registerCSharp(context) {
   const output = vscode.window.createOutputChannel('DotBlaze C#');
@@ -19,8 +20,7 @@ function registerCSharp(context) {
     if (!/(?:^|\/)(?:obj|bin|node_modules|\.git)(?:\/|$)/.test(uri.path)) stop();
   };
   context.subscriptions.push(watcher, watcher.onDidChange(invalidate), watcher.onDidCreate(invalidate), watcher.onDidDelete(invalidate));
-  context.subscriptions.push(vscode.languages.registerCompletionItemProvider('dotblaze-blade', {
-    async provideCompletionItems(document, position, token) {
+  async function query(document, position, token, operation = 'completion', newName) {
       if (!vscode.workspace.isTrusted || document.uri.scheme !== 'file' || token.isCancellationRequested) return [];
       const folder = vscode.workspace.getWorkspaceFolder(document.uri);
       if (!folder) return [];
@@ -57,8 +57,25 @@ function registerCSharp(context) {
           clients.set(project, client);
         }
         const overlays = vscode.workspace.textDocuments.filter(doc => doc.uri.scheme === 'file' && doc.languageId === 'csharp' && vscode.workspace.getWorkspaceFolder(doc.uri)).map(doc => ({ path: doc.uri.fsPath, text: doc.getText() }));
-        const items = await client.request({ project, source: projection.source, position: projection.position, overlays }, token);
+        const items = await client.request({ project, source: projection.source, position: projection.position, overlays, operation, newName }, token);
         if (token.isCancellationRequested || document.version !== version) return [];
+        return { items, projection };
+      } catch (error) {
+        output.appendLine(error.stack || error.message);
+        console.error('DotBlaze C#:', error);
+        if (!warned.has(error.message)) {
+          warned.add(error.message);
+          vscode.window.showWarningMessage(`DotBlaze C#: ${error.message} See Output → DotBlaze C#.`);
+        }
+        return [];
+      }
+  }
+
+  context.subscriptions.push(vscode.languages.registerCompletionItemProvider('dotblaze-blade', {
+    async provideCompletionItems(document, position, token) {
+      const result = await query(document, position, token);
+      if (!result?.items) return [];
+      const { items, projection } = result;
         return items.flatMap(value => {
           const edit = sourceEdit(projection, value.start, value.length);
           if (!edit) return [];
@@ -71,17 +88,9 @@ function registerCSharp(context) {
           item.detail = 'C# · Roslyn';
           return [item];
         });
-      } catch (error) {
-        output.appendLine(error.stack || error.message);
-        console.error('DotBlaze C#:', error);
-        if (!warned.has(error.message)) {
-          warned.add(error.message);
-          vscode.window.showWarningMessage(`DotBlaze C#: ${error.message} See Output → DotBlaze C#.`);
-        }
-        return [];
-      }
     }
   }, '.', ' '));
+  registerSemantics(context, query);
 }
 
 module.exports = { registerCSharp };

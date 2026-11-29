@@ -133,12 +133,14 @@ function projectCSharp(text, offset, imports = '') {
   return {
     source: header + body + '\n' + '}'.repeat(blocks.length) + '\n} }',
     position: header.length + active.generatedStart + offset - active.sourceStart,
-    segment: { ...active, generatedStart: header.length + active.generatedStart }
+    segment: { ...active, generatedStart: header.length + active.generatedStart },
+    segments: segments.map(segment => ({ ...segment, generatedStart: header.length + segment.generatedStart }))
   };
 }
 
-function sourceEdit(projection, start, length) {
-  const segment = projection.segment;
+function sourceEdit(projection, start, length, allSegments = false) {
+  const segment = allSegments ? projection.segments.find(segment => start >= segment.generatedStart && start + length <= segment.generatedStart + segment.sourceEnd - segment.sourceStart) : projection.segment;
+  if (!segment) return undefined;
   const relative = start - segment.generatedStart;
   if (relative < 0 || length < 0 || relative + length > segment.sourceEnd - segment.sourceStart) return undefined;
   return { start: segment.sourceStart + relative, end: segment.sourceStart + relative + length };

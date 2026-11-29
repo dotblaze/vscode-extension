@@ -62,7 +62,31 @@ async function run() {
   assert.ok(title, `Roslyn completion reaches the editor through inherited view imports (trusted=${vscode.workspace.isTrusted}, items=${JSON.stringify(result.items.map(item => item.label))})`);
   assert.equal(csharpDoc.getText(title.range), 'Ti', 'Roslyn replacement span maps back to Blade');
   assert.equal(title.insertText, 'Title');
-  console.log('DotBlaze VS Code: grammar, activation, navigation, Blade/HTML/C# completion, settings and folding passed.');
+  const semanticText = '@model Post\n@csharp\nvar local = Model.Title;\n@endcsharp\n{{ local }} {{ Model.Title }} {{ Model.Title.Substring(0, 1) }}';
+  const change = new vscode.WorkspaceEdit();
+  change.replace(csharpView, new vscode.Range(csharpDoc.positionAt(0), csharpDoc.positionAt(csharpDoc.getText().length)), semanticText);
+  await vscode.workspace.applyEdit(change);
+  const htmlDoc = await vscode.workspace.openTextDocument({ language: 'dotblaze-blade', content: '<article>{{ Model.Title }}</article>' });
+  const htmlHighlights = await vscode.commands.executeCommand('vscode.executeDocumentHighlights', htmlDoc.uri, new vscode.Position(0, 3));
+  assert.equal(htmlHighlights.length, 2, 'HTML opening and closing tag highlight');
+  const currentSemanticText = csharpDoc.getText();
+  const titlePosition = csharpDoc.positionAt(currentSemanticText.indexOf('Title') + 2);
+  const hovers = await vscode.commands.executeCommand('vscode.executeHoverProvider', csharpView, titlePosition);
+  assert.ok(hovers.some(hover => hover.contents.some(content => content.value?.includes('Title'))), 'C# hover');
+  const definitions = await vscode.commands.executeCommand('vscode.executeDefinitionProvider', csharpView, titlePosition);
+  assert.ok(definitions.some(location => location.uri.fsPath === vscode.Uri.joinPath(root, 'Post.cs').fsPath), 'Ctrl+click resolves C# source');
+  const highlights = await vscode.commands.executeCommand('vscode.executeDocumentHighlights', csharpView, titlePosition);
+  assert.equal(highlights.length, 3, 'click highlights all mapped references, including across C# regions');
+  const signature = await vscode.commands.executeCommand('vscode.executeSignatureHelpProvider', csharpView, csharpDoc.positionAt(currentSemanticText.indexOf('0, 1') + 3));
+  assert.ok(signature.signatures.some(item => item.label.includes('Substring') && item.parameters.length === 2), 'method signature help');
+  const localPosition = csharpDoc.positionAt(currentSemanticText.indexOf('{{ local') + 4);
+  const localDefinitions = await vscode.commands.executeCommand('vscode.executeDefinitionProvider', csharpView, localPosition);
+  assert.ok(localDefinitions.some(location => location.uri.toString() === csharpView.toString() && csharpDoc.getText(location.range) === 'local'));
+  const rename = await vscode.commands.executeCommand('vscode.executeDocumentRenameProvider', csharpView, localPosition, 'renamed');
+  const renames = rename.get(csharpView);
+  assert.equal(renames.length, 2);
+  assert.ok(renames.every(edit => csharpDoc.getText(edit.range) === 'local' && edit.newText === 'renamed'));
+  console.log('DotBlaze VS Code: completion, hover, definition, click highlights, signatures, local rename and existing language features passed.');
 }
 
 module.exports = { run };

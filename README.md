@@ -12,6 +12,10 @@ Initial, locally installable VS Code extension for DotBlaze's `.blade.html` temp
 - **Autocomplete** for `@` directives (with existing snippets), literal view names in `@extends`, `@include`, `@includeIf`, and anonymous component names after `<x-` or `</x-`. Local vendor namespaces are included. Use **Ctrl+Space** to request suggestions inside strings if your editor settings disable them.
 - **HTML completion** for tags, closing tags, attributes and standard attribute values via `vscode-html-languageservice`. Blade/C# regions are masked without changing source positions.
 - **Semantic C# completion** powered by a bundled Roslyn service: `Model.` members, inherited members, chained access, local variables and `foreach` variables in common Blade C# regions. Honors `@model`, `@using`, `@inject`, `@inherits` and ancestor `_ViewImports.cshtml`; open C# buffers are overlaid without saving.
+- **Click highlights**: selecting a C# symbol highlights its mapped references in the current view (respecting scope); selecting an HTML tag highlights its opening/closing pair.
+- **C# hover and navigation**: hover shows Roslyn type/documentation information; F12/Ctrl+click opens source declarations in `.cs` files or mapped local declarations in Blade. Metadata-only NuGet/framework symbols do not open decompiled sources.
+- **Signature help** on `(` and `,` shows method/constructor overloads and the active parameter.
+- **Local C# rename** (F2) updates mapped local variables within the current view. Invalid names, identifier collisions and unmapped changes are rejected. Member/project-wide rename is not supported.
 - **Go to Definition** (F12/Ctrl+click) for literal `@extends`, `@include`, `@includeIf` view names and anonymous `<x-name>` components, including dotted names and local `vendor` overrides.
 
 Navigation checks `.blade.html` and `.cshtml` under the current application's `resources/views`, not other applications in the workspace. Missing views produce no result. Blade navigation and HTML completion do not execute workspace code. The HTML language service and Roslyn service are included in the VSIX.
@@ -69,6 +73,7 @@ src/
     csharpProjection.js    Blade C# regions and mapped completion edits
     csharpProvider.js      Trusted project discovery and editor integration
     csharpClient.js        Roslyn process lifecycle and request transport
+    semanticProviders.js   Hover, source navigation, highlights, signatures and local rename
   test/
     completion.test.js     Completion contexts, paths and HTML service tests
     navigation.test.js     Unit tests and manifest checks
@@ -101,7 +106,7 @@ The editor test uses the actual built-in HTML/C# TextMate grammars and checks to
 
 ## Deliberate limits
 
-C# IntelliSense currently means **semantic completion**, not a complete language server: no C# diagnostics, hover, signature help, rename or C# Go to Definition. No formatter or route completion is provided.
+C# editing includes semantic completion, hover, source definition, document highlights, signature help and conservative local-variable rename. It is **not full language-server parity**: C# diagnostics, project-wide references/rename, metadata decompilation, a safe mixed-language formatter and route completion remain unsupported.
 
 The C# projection covers encoded/raw echoes, `@csharp`/`@php` blocks and inline statements, common conditional/loop arguments and local `foreach` scope. It is not the framework compiler: switch/forelse edge cases, interpolated-string expression nesting, custom directives, dynamic models and full Razor semantics are not guaranteed. Requests use the project's default target framework/configuration. Completion edits that extend outside the active mapped C# region are discarded rather than risking template corruption.
 
@@ -109,4 +114,4 @@ Blade view/component completion only discovers local views under the current app
 
 Navigation is best-effort static lookup, not a Blade/C# parser: dynamic references, conditional includes, Live class/view overrides, custom component renderers and embedded NuGet views are not resolved. Comments/verbatim are excluded, but arbitrary C# strings or script contents may look like references. Folding markers cover multiline directive blocks; inline `@section`/`@csharp` expressions and `@empty` inside `@forelse` are not parsed structurally. A language service is the upgrade path when exact semantic navigation/folding is needed.
 
-Compiler-equivalent C# support still needs the framework's authoritative generated-document/source maps; the current Roslyn integration uses its own completion-only projection. See the [framework roadmap](https://github.com/dotblaze/framework/blob/1.x/docs/roadmap.md#editor-tooling) for the remaining editor and package-author ecosystem work.
+Compiler-equivalent C# support still needs the framework's authoritative generated-document/source maps; the current Roslyn integration uses its own partial semantic projection. See the [framework roadmap](https://github.com/dotblaze/framework/blob/1.x/docs/roadmap.md#editor-tooling) for the remaining editor and package-author ecosystem work.
