@@ -10,7 +10,7 @@ function range(value) {
   return new vscode.Range(value.start.line, value.start.character, value.end.line, value.end.character);
 }
 
-async function provideCompletionItems(document, position, token) {
+async function provideCompletionItems(document, position, token, packages = async () => []) {
   if (token.isCancellationRequested) return [];
   const text = document.getText();
   const offset = document.offsetAt(position);
@@ -44,6 +44,11 @@ async function provideCompletionItems(document, position, token) {
     const files = await vscode.workspace.findFiles(new vscode.RelativePattern(root, '**/*.{blade.html,cshtml}'), '**/{bin,obj,node_modules,.git}/**', undefined, token);
     if (token.isCancellationRequested) return [];
     const names = new Set(files.map(file => viewName(file.path.slice(root.path.length + 1), current.kind === 'component')).filter(Boolean));
+    for (const view of await packages(document, token)) {
+      const name = current.kind === 'component' ? view.component : view.name;
+      if (name) names.add(name);
+    }
+    if (token.isCancellationRequested) return [];
     return [...names].sort().filter(name => name.startsWith(current.prefix)).map(name => {
       const item = new vscode.CompletionItem(name, current.kind === 'view' ? vscode.CompletionItemKind.File : vscode.CompletionItemKind.Class);
       item.range = new vscode.Range(document.positionAt(current.start), position);

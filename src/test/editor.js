@@ -25,6 +25,9 @@ async function run() {
     assert.equal(found.length, 1, reference);
     assert.equal(found[0].uri.fsPath, vscode.Uri.joinPath(root, 'resources/views', target).fsPath);
   }
+  const packed = await vscode.commands.executeCommand('vscode.executeDefinitionProvider', view, document.positionAt(text.indexOf('courier::packed') + 1));
+  assert.equal(packed.length, 1, 'package-only component has a definition');
+  assert.equal(packed[0].uri.fsPath, vscode.Uri.joinPath(root, '.packages/acme.courier/1.0.0/tools/dotblaze/views/vendor/courier/components/packed.blade.html').fsPath);
   const missing = await vscode.commands.executeCommand('vscode.executeDefinitionProvider', view, document.positionAt(text.indexOf('missing') + 1));
   assert.equal(missing.length, 0);
   const config = vscode.workspace.getConfiguration('', document);
@@ -45,6 +48,11 @@ async function run() {
     const item = result.items.find(item => (typeof item.label === 'string' ? item.label : item.label.label) === label);
     assert.ok(item, `${content} completes ${label}`);
     assert.ok(item.range, 'completion has an explicit replacement range');
+    if (content === '<x-courier::') {
+      const labels = result.items.map(item => typeof item.label === 'string' ? item.label : item.label.label);
+      assert.ok(labels.includes('courier::packed'), 'installed-only component completes');
+      assert.equal(labels.filter(label => label === 'courier::alert').length, 1, 'local override deduplicates package completion');
+    }
   }
   const { provideCompletionItems } = require('../blade/completionProvider');
   for (const content of ['{{-- @inc', '@verbatim\n<x-', '{{ Model.', '@csharp\n<di']) {

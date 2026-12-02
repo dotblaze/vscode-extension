@@ -26,6 +26,21 @@ async function main() {
     await fs.copyFile(path.join(__dirname, 'routes-fixture.cs'), path.join(workspace, 'Routes.cs'));
     await fs.writeFile(path.join(workspace, 'resources/views/_ViewImports.cshtml'), '@using Demo\n@inherits Demo.Page<TModel>');
     execFileSync('dotnet', ['restore', path.join(workspace, 'Demo.csproj'), '--nologo'], { cwd: workspace, stdio: 'pipe', timeout: 60000 });
+    // A restored package fixture: no copied views or hand-registered component names in the app.
+    const packageRoot = path.join(workspace, '.packages/acme.courier/1.0.0');
+    const packaged = 'tools/dotblaze/views/vendor/courier/components/packed.blade.html';
+    const overridden = 'tools/dotblaze/views/vendor/courier/components/alert.blade.html';
+    for (const file of [packaged, overridden]) {
+      await fs.mkdir(path.dirname(path.join(packageRoot, file)), { recursive: true });
+      await fs.writeFile(path.join(packageRoot, file), '<p>Package</p>');
+    }
+    const assetsFile = path.join(workspace, 'obj/project.assets.json');
+    const assets = JSON.parse(await fs.readFile(assetsFile, 'utf8'));
+    assets.packageFolders[path.join(workspace, '.packages')] = {};
+    assets.libraries['Acme.Courier/1.0.0'] = { type: 'package', path: 'acme.courier/1.0.0', files: [packaged, overridden] };
+    assets.targets['net10.0']['Acme.Courier/1.0.0'] = { type: 'package' };
+    await fs.writeFile(assetsFile, JSON.stringify(assets));
+    await fs.appendFile(path.join(workspace, 'resources/views/home/Index.blade.html'), '<x-courier::packed />');
     await runTests({
       vscodeExecutablePath: process.env.VSCODE_EXECUTABLE_PATH || undefined,
       extensionDevelopmentPath: path.resolve(__dirname, '../..'),
